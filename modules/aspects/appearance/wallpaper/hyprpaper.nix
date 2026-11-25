@@ -21,7 +21,7 @@
             wallpaper = [
               {
                 monitor = "";
-                path = toString user.wallpaper;
+                path = "${user.wallpaper}";
                 fit_mode = "cover";
               }
             ];

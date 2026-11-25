@@ -54,6 +54,7 @@
     den.aspects.development.agents.claude-code
     den.aspects.development.agents.codex
     den.aspects.development.mcp
+    den.aspects.development.mcp.figma
     den.aspects.development.agents.opencode.desktop
     den.aspects.development.agents.t3-code
     den.aspects.development.agents.opencode
