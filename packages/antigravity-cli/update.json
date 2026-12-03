@@ -1,0 +1,7 @@
+{
+    "type": "manifest",
+    "manifests": {
+        "x86_64-linux": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
+        "aarch64-linux": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_arm64.json"
+    }
+}

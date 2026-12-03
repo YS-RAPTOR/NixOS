@@ -13,7 +13,8 @@
         pkgs.writeShellScriptBin name ''
           exec ${lib.getExe pkgs.direnv} exec "$PWD" ${lib.escapeShellArgs command} "$@"
         '';
-      codex = withDirenv "t3-codex-direnv" [ (lib.getExe pkgs.codex) ];
+      codex = withDirenv "t3-codex-direnv" [ (lib.getExe self'.packages.codex) ];
+      antigravity = withDirenv "agy" [ (lib.getExe self'.packages.antigravity-cli) ];
       claude = withDirenv "t3-claude-direnv" [
         (lib.getExe' pkgs.coreutils "env")
         "-u"
@@ -78,6 +79,13 @@
             claudeAgent = {
               driver = "claudeAgent";
               config.binaryPath = lib.getExe claude;
+            };
+            antigravity = {
+              driver = "antigravity";
+              config = {
+                enabled = true;
+                binaryPath = lib.getExe antigravity;
+              };
             };
           };
         };

@@ -1,7 +1,8 @@
 { ... }: {
-  den.aspects.development.agents.codex.homeManager = { lib, ... }: {
+  den.aspects.development.agents.codex.homeManager = { lib, self', ... }: {
     programs.codex = {
       enable = true;
+      package = self'.packages.codex;
       mutableSettings = true;
     };
 

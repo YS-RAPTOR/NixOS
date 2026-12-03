@@ -10,5 +10,6 @@
     {
       programs.claude-code.mcpServers.executor = executor;
       programs.codex.settings.mcp_servers.executor = executor;
+      programs.antigravity-cli.mcpServers.executor = executor;
     };
 }

@@ -17,9 +17,22 @@ github_api() {
         "https://api.github.com/$endpoint"
 }
 
+write_source() {
+    local sources="$1" version="$2" url="$3" hash="$4" temporary
+    temporary="$(mktemp "$sources.XXXXXX")"
+    if ! jq --indent 4 \
+        --arg system "$current_system" --arg version "$version" --arg url "$url" --arg hash "$hash" \
+        '.platforms[$system] = { version: $version, url: $url, hash: $hash }' \
+        "$sources" >"$temporary"; then
+        rm -f "$temporary"
+        return 1
+    fi
+    mv "$temporary" "$sources"
+}
+
 update_github_release() {
     local package="$1" config="$2" sources="$3"
-    local repository asset_name asset_pattern release asset version url digest hash temporary
+    local repository asset_name asset_pattern release asset version url digest hash
 
     # Literal assets remain backward-compatible. Versioned filenames can use
     # assetPatterns instead; exactly one selector and one asset must match.
@@ -27,6 +40,7 @@ update_github_release() {
         .type == "github-release"
         and (.repository | type == "string" and test("^[^/]+/[^/]+$"))
         and (has("tagPattern") | not)
+        and ((.tagPrefix // "v") | type == "string")
         and (
             [(.assets[$system] // null), (.assetPatterns[$system] // null)]
             | map(select(. != null))
@@ -55,7 +69,7 @@ update_github_release() {
         ' <<<"$release"
     )"
 
-    version="$(jq --raw-output '.tag_name | sub("^v"; "")' <<<"$release")"
+    version="$(jq --raw-output --arg prefix "$(jq --raw-output '.tagPrefix // "v"' "$config")" '.tag_name | ltrimstr($prefix)' <<<"$release")"
     url="$(jq --raw-output .browser_download_url <<<"$asset")"
     digest="$(jq --raw-output '.digest // empty' <<<"$asset")"
     if [[ $digest == sha256:* ]]; then
@@ -64,21 +78,13 @@ update_github_release() {
         hash="$(nix store prefetch-file --json "$url" | jq --raw-output .hash)"
     fi
 
-    temporary="$(mktemp "$sources.XXXXXX")"
-    if ! jq --indent 4 \
-        --arg system "$current_system" --arg version "$version" --arg url "$url" --arg hash "$hash" \
-        '.platforms[$system] = { version: $version, url: $url, hash: $hash }' \
-        "$sources" >"$temporary"; then
-        rm -f "$temporary"
-        return 1
-    fi
-    mv "$temporary" "$sources"
+    write_source "$sources" "$version" "$url" "$hash"
 }
 
 # npm dist-tags select the version; optional URLs package a separately published runtime.
 update_npm() {
     local package="$1" config="$2" sources="$3"
-    local package_name tag encoded_name encoded_tag manifest version url hash temporary
+    local package_name tag encoded_name encoded_tag manifest version url hash
 
     package_name="$(jq --exit-status --raw-output '.package | select(type == "string" and length > 0)' "$config")"
     tag="$(jq --exit-status --raw-output '.tag // "latest" | select(type == "string" and length > 0)' "$config")"
@@ -96,16 +102,22 @@ update_npm() {
         hash="$(jq --exit-status --raw-output '.dist.integrity | select(type == "string" and length > 0)' <<<"$manifest")"
     fi
 
-    temporary="$(mktemp "$sources.XXXXXX")"
-    if ! jq --indent 4 \
-        --arg system "$current_system" --arg version "$version" --arg url "$url" --arg hash "$hash" \
-        '.platforms[$system] = { version: $version, url: $url, hash: $hash }' \
-        "$sources" >"$temporary"; then
-        rm -f "$temporary"
-        return 1
-    fi
-    mv "$temporary" "$sources"
+    write_source "$sources" "$version" "$url" "$hash"
     echo "Updated $package from $package_name@$tag ($version)"
+}
+
+update_manifest() {
+    local package="$1" config="$2" sources="$3"
+    local manifest_url manifest version url hash
+
+    manifest_url="$(jq --exit-status --raw-output --arg system "$current_system" '.manifests[$system] | select(type == "string" and startswith("https://"))' "$config")"
+    manifest="$(curl -fsSL "$manifest_url")"
+    version="$(jq --exit-status --raw-output '.version | select(type == "string" and length > 0)' <<<"$manifest")"
+    url="$(jq --exit-status --raw-output '.url | select(type == "string" and startswith("https://"))' <<<"$manifest")"
+    hash="$(nix hash convert --hash-algo sha512 --to sri "$(jq --exit-status --raw-output '.sha512 | select(test("^[0-9a-f]{128}$"))' <<<"$manifest")")"
+
+    write_source "$sources" "$version" "$url" "$hash"
+    echo "Updated $package from $manifest_url ($version)"
 }
 
 update_package() {
@@ -117,6 +129,7 @@ update_package() {
     case "$(jq --raw-output '.type // empty' "$config")" in
     github-release) update_github_release "$package" "$config" "$sources" ;;
     npm) update_npm "$package" "$config" "$sources" ;;
+    manifest) update_manifest "$package" "$config" "$sources" ;;
     *)
         echo "Unsupported update type for: $package" >&2
         return 1

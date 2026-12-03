@@ -53,6 +53,7 @@
     den.aspects.development.tools.android
     den.aspects.development.agents.claude-code
     den.aspects.development.agents.codex
+    den.aspects.development.agents.antigravity
     den.aspects.development.mcp
     den.aspects.development.mcp.figma
     den.aspects.development.agents.opencode.desktop
