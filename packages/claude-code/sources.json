@@ -1,9 +1,9 @@
 {
     "platforms": {
         "x86_64-linux": {
-            "version": "2.1.332",
-            "url": "https://github.com/anthropics/claude-code/releases/download/v2.1.332/claude-linux-x64.tar.gz",
-            "hash": "sha256-yrW8YN4A9yOLeXTSgdtMF3OFSQdE7kSzKfZQnhYGyjw="
+            "version": "2.1.337",
+            "url": "https://github.com/anthropics/claude-code/releases/download/v2.1.337/claude-linux-x64.tar.gz",
+            "hash": "sha256-mqu8XD7jxuO8KvVz7lR84gn21ddjzycJZpPW2mub2Xg="
         }
     }
 }
