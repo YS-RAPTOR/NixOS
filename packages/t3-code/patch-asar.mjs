@@ -55,6 +55,31 @@ edit(serverWith("Codex launcher", codexLaunch), codexLaunch, (launch) => launch.
   "\t\t\t...(input.runtimePolicy.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),\n\t\t\tenv: environment,",
 ));
 
+const backgroundFetchConfigKey = "t3code.backgroundFetch";
+
+const statusUpstreamRefresh = `\tconst refreshStatusUpstreamIfStale = fn("refreshStatusUpstreamIfStale")(function* (cwd, knownHeadRef) {
+\t\tif (isZero(yield* automaticFetchInterval)) return void 0;`;
+edit(serverWith("Background Git status fetch", statusUpstreamRefresh), statusUpstreamRefresh, (header) => `${header}
+\t\tconst backgroundFetch = yield* executeGit("GitVcsDriver.refreshStatusUpstreamIfStale.backgroundFetch", cwd, [
+\t\t\t"config",
+\t\t\t"--local",
+\t\t\t"--type=bool",
+\t\t\t"--get",
+\t\t\t${JSON.stringify(backgroundFetchConfigKey)}
+\t\t], { allowNonZeroExit: true });
+\t\tif (backgroundFetch.exitCode === 0 && backgroundFetch.stdout.trim() === "false") return void 0;`);
+
+const storageCleanupDefaultBranch = `\t\t\t\t\t\tconst defaultBranchKey = \`\${repositoryCwd}\\0\${remote}\`;`;
+const storageCleanupChunk = serverWith("Storage cleanup Git fetch", storageCleanupDefaultBranch);
+edit(storageCleanupChunk, storageCleanupDefaultBranch, (block) => `\t\t\t\t\t\tconst backgroundFetch = yield* git.execute({
+\t\t\t\t\t\t\toperation: "StorageCleanup.backgroundFetch",
+\t\t\t\t\t\t\tcwd: repositoryCwd,
+\t\t\t\t\t\t\targs: ["config", "--local", "--type=bool", "--get", ${JSON.stringify(backgroundFetchConfigKey)}],
+\t\t\t\t\t\t\tallowNonZeroExit: true
+\t\t\t\t\t\t});
+\t\t\t\t\t\tif (backgroundFetch.exitCode === 0 && backgroundFetch.stdout.trim() === "false") return keep("background Git fetch is disabled for this repository");
+${block}`);
+
 // Add a Neovim editor that runs `t3-neovim` from PATH; the server, web client and desktop each bundle the editor list.
 // Its remoteScheme lets remote threads open `t3-neovim://vscode-remote/ssh-remote+<dest><path>`, which `t3-neovim` handles;
 // the desktop's copy of the list decides which remote schemes it will open.
