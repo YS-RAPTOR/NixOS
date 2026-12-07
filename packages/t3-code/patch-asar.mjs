@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 const asar = createRequire(import.meta.url)(process.argv[2]);
 const archive = join(process.argv[3], "app.asar");
@@ -44,9 +44,9 @@ const serverWith = (what, anchor) => one(what, serverChunks.filter((path) => rea
 const assets = archived.filter((path) => /^apps\/server\/dist\/client\/assets\/[^/]+\.js$/.test(path));
 
 // Give Codex's launcher the thread cwd so the configured direnv wrapper works.
-const codexLaunch = `\t\tconst command = yield* makeCodexAppServerSpawnCommand({
-\t\t\tcommand: input.settings.binaryPath || "codex",
-\t\t\targs: codexAppServerArgs(resolveCodexLaunchArgs(input.settings.launchArgs, input.environment)),
+const codexLaunch = `\t\tconst { command, unit } = yield* makeCodexAppServerSpawnCommand({
+\t\t\tcommand: binaryPath,
+\t\t\targs,
 \t\t\tenv: environment,
 \t\t\tthreadId: input.threadId
 \t\t}).pipe(provideService(AgentScope, agentScope));`;
@@ -95,26 +95,24 @@ const desktopChunks = archived.filter((path) => /^apps\/desktop\/dist-electron\/
 const desktopList = one("Desktop editor list", desktopChunks.filter((path) => read(path).includes(desktopFileManager)));
 edit(desktopList, desktopFileManager, (entry) => `${neovim},\n${entry}`);
 
-// Neovim's logo in flat colors (gradients would need unique SVG ids), built with the chunk's own JSX runtime.
+// List Neovim after Zed in the "Open in" picker.
+const zedOption = /\{Icon:[\w$]+,value:`zed`,kind:`brand`\}/;
+const picker = one("Open-in picker", assets.filter((path) => zedOption.test(read(path))));
+
+// Neovim's logo in flat colors (gradients would need unique SVG ids), built with the picker's own JSX runtime.
 const neovimIconPaths = [
   { fill: "#1384CF", d: "M0 155.57 155-1v728L0 572.24Z" },
   { fill: "#55963B", d: "M598.94 156.98 442-1l3.18 728L600 572.22Z" },
   { fill: "#66AC45", d: "M154.99 0 558 615.19 445.22 728 42 114.17Z" },
   { fill: "#000", fillOpacity: 0.13, d: "M155 283.83l-.21 24.17L31 124.71 42.46 113Z" },
 ];
-const icons = one("Icons chunk", assets.filter((path) => /\/Icons-[^/]+\.js$/.test(path)));
-const runtimes = new Set([...read(icons).matchAll(/\(0,([\w$]+)\.jsxs?\)\(`svg`/g)].map(([, runtime]) => runtime));
-assert.equal(runtimes.size, 1, `${icons}: expected one JSX runtime, found ${[...runtimes]}; review this T3 release.`);
+const runtimes = new Set([...read(picker).matchAll(/\(0,([\w$]+)\.jsxs?\)\(/g)].map(([, runtime]) => runtime));
+assert.equal(runtimes.size, 1, `${picker}: expected one JSX runtime, found ${[...runtimes]}; review this T3 release.`);
 const [jsx] = runtimes;
 const iconName = "$t3NeovimIcon";
 const iconPaths = neovimIconPaths.map((path) => `(0,${jsx}.jsx)("path",${JSON.stringify(path)})`);
 const icon = `${iconName}=e=>(0,${jsx}.jsxs)("svg",{...e,viewBox:"-64.5 -1 729 729",children:[${iconPaths}]})`;
-edit(icons, "export{", (exports) => `var ${icon};${exports}${iconName},`);
-
-// List Neovim after Zed in the "Open in" picker.
-const zedOption = /\{Icon:[\w$]+,value:`zed`,kind:`brand`\}/;
-const picker = one("Open-in picker", assets.filter((path) => zedOption.test(read(path))));
-edit(picker, `}from"./${basename(icons)}"`, (from) => `,${iconName}${from}`);
+edit(picker, "export{", (exports) => `var ${icon};${exports}`);
 edit(picker, zedOption, (option) => `${option},{Icon:${iconName},value:"neovim",kind:"brand"}`);
 
 for (const path of patched) {
