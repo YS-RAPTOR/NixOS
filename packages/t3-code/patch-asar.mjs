@@ -26,13 +26,14 @@ const one = (what, paths) => {
   assert.equal(paths.length, 1, `${what}: expected one file, found ${paths.length}; review this T3 release.`);
   return paths[0];
 };
+const occurrences = (source, anchor) => typeof anchor === "string"
+  ? source.split(anchor).length - 1
+  : (source.match(new RegExp(anchor, "g")) ?? []).length;
 const patched = new Set();
 /** Replaces the single match of `anchor` (string or RegExp) in `path` with `replace(match)`. */
 const edit = (path, anchor, replace) => {
   const source = read(path);
-  const count = typeof anchor === "string"
-    ? source.split(anchor).length - 1
-    : (source.match(new RegExp(anchor, "g")) ?? []).length;
+  const count = occurrences(source, anchor);
   assert.equal(count, 1, `${path}: ${anchor} matched ${count} times; review this T3 release.`);
   writeFileSync(join(stage, path), source.replace(anchor, replace));
   patched.add(path);
@@ -40,45 +41,37 @@ const edit = (path, anchor, replace) => {
 
 const serverChunks = archived.filter((path) => /^apps\/server\/dist\/[^/]+\.mjs$/.test(path));
 /** Finds the server chunk holding `anchor`; releases move code between chunks. */
-const serverWith = (what, anchor) => one(what, serverChunks.filter((path) => read(path).includes(anchor)));
+const serverWith = (what, anchor) => one(what, serverChunks.filter((path) => occurrences(read(path), anchor) > 0));
 const assets = archived.filter((path) => /^apps\/server\/dist\/client\/assets\/[^/]+\.js$/.test(path));
+const name = String.raw`[\w$]+`;
 
 // Give Codex's launcher the thread cwd so the configured direnv wrapper works.
-const codexLaunch = `\t\tconst { command, unit } = yield* makeCodexAppServerSpawnCommand({
-\t\t\tcommand: binaryPath,
-\t\t\targs,
-\t\t\tenv: environment,
-\t\t\tthreadId: input.threadId
-\t\t}).pipe(provideService(AgentScope, agentScope));`;
-edit(serverWith("Codex launcher", codexLaunch), codexLaunch, (launch) => launch.replace(
-  "\t\t\tenv: environment,",
-  "\t\t\t...(input.runtimePolicy.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),\n\t\t\tenv: environment,",
+const codexLaunch = new RegExp(String.raw`\{command:${name},args:${name},(env:${name},threadId:(${name})\.threadId\})`);
+edit(serverWith("Codex launcher", codexLaunch), codexLaunch, (launch, rest, input) => launch.replace(
+  rest,
+  `...(${input}.runtimePolicy.cwd==null?{}:{cwd:${input}.runtimePolicy.cwd}),${rest}`,
 ));
 
-const backgroundFetchConfigKey = "t3code.backgroundFetch";
+const backgroundFetchConfigKey = JSON.stringify("t3code.backgroundFetch");
+const backgroundFetchArgs = `["config","--local","--type=bool","--get",${backgroundFetchConfigKey}]`;
+const backgroundFetchDisabled = `backgroundFetch.exitCode===0&&backgroundFetch.stdout.trim()==="false"`;
 
-const statusUpstreamRefresh = `\tconst refreshStatusUpstreamIfStale = fn("refreshStatusUpstreamIfStale")(function* (cwd, knownHeadRef) {
-\t\tif (isZero(yield* automaticFetchInterval)) return void 0;`;
-edit(serverWith("Background Git status fetch", statusUpstreamRefresh), statusUpstreamRefresh, (header) => `${header}
-\t\tconst backgroundFetch = yield* executeGit("GitVcsDriver.refreshStatusUpstreamIfStale.backgroundFetch", cwd, [
-\t\t\t"config",
-\t\t\t"--local",
-\t\t\t"--type=bool",
-\t\t\t"--get",
-\t\t\t${JSON.stringify(backgroundFetchConfigKey)}
-\t\t], { allowNonZeroExit: true });
-\t\tif (backgroundFetch.exitCode === 0 && backgroundFetch.stdout.trim() === "false") return void 0;`);
+const statusUpstreamRefresh = new RegExp(
+  String.raw`refreshStatusUpstreamIfStale\`\)\(function\*\((${name}),${name}\)\{if\(${name}\(yield\*${name}\)\)return;`,
+);
+edit(serverWith("Background Git status fetch", statusUpstreamRefresh), statusUpstreamRefresh, (header, cwd) => `${header}`
+  + `let backgroundFetch=yield*executeGit("GitVcsDriver.refreshStatusUpstreamIfStale.backgroundFetch",${cwd},${backgroundFetchArgs},{allowNonZeroExit:!0});`
+  + `if(${backgroundFetchDisabled})return;`);
 
-const storageCleanupDefaultBranch = `\t\t\t\t\t\tconst defaultBranchKey = \`\${repositoryCwd}\\0\${remote}\`;`;
-const storageCleanupChunk = serverWith("Storage cleanup Git fetch", storageCleanupDefaultBranch);
-edit(storageCleanupChunk, storageCleanupDefaultBranch, (block) => `\t\t\t\t\t\tconst backgroundFetch = yield* git.execute({
-\t\t\t\t\t\t\toperation: "StorageCleanup.backgroundFetch",
-\t\t\t\t\t\t\tcwd: repositoryCwd,
-\t\t\t\t\t\t\targs: ["config", "--local", "--type=bool", "--get", ${JSON.stringify(backgroundFetchConfigKey)}],
-\t\t\t\t\t\t\tallowNonZeroExit: true
-\t\t\t\t\t\t});
-\t\t\t\t\t\tif (backgroundFetch.exitCode === 0 && backgroundFetch.stdout.trim() === "false") return keep("background Git fetch is disabled for this repository");
-${block}`);
+const storageCleanupDefaultBranch = new RegExp(String.raw`\}else\{(?=let (${name})=\`\$\{(${name})\}\\0\$\{(${name})\}\`;`
+  + String.raw`if\((${name})=${name}\.get\(\1\),\4===void 0&&\(\4=yield\*(${name})\.resolveDefaultBranchName\(\2,\3\))`);
+edit(
+  serverWith("Storage cleanup Git fetch", storageCleanupDefaultBranch),
+  storageCleanupDefaultBranch,
+  (block, _key, cwd, _remote, _branch, git) => `${block}`
+    + `let backgroundFetch=yield*${git}.execute({operation:"StorageCleanup.backgroundFetch",cwd:${cwd},args:${backgroundFetchArgs},allowNonZeroExit:!0});`
+    + `if(${backgroundFetchDisabled})return keep("background Git fetch is disabled for this repository");`,
+);
 
 // Add a Neovim editor that runs `t3-neovim` from PATH; the server, web client and desktop each bundle the editor list.
 // Its remoteScheme lets remote threads open `t3-neovim://vscode-remote/ssh-remote+<dest><path>`, which `t3-neovim` handles;
@@ -86,9 +79,8 @@ ${block}`);
 const neovim = JSON.stringify({
   id: "neovim", label: "Neovim", commands: ["t3-neovim"], launchStyle: "goto", remoteScheme: "t3-neovim",
 });
-const serverFileManager = '\t{\n\t\tid: "file-manager",';
-edit(serverWith("Server editor list", serverFileManager), serverFileManager, (entry) => `${neovim},\n${entry}`);
 const fileManager = "{id:`file-manager`,label:`File Manager`,commands:null,launchStyle:`direct-path`}";
+edit(serverWith("Server editor list", fileManager), fileManager, (entry) => `${neovim},${entry}`);
 edit(one("Client editor list", assets.filter((path) => read(path).includes(fileManager))), fileManager, (entry) => `${neovim},${entry}`);
 const desktopFileManager = '\t\t{\n\t\t\tid: "file-manager",';
 const desktopChunks = archived.filter((path) => /^apps\/desktop\/dist-electron\/[^/]+\.cjs$/.test(path));
