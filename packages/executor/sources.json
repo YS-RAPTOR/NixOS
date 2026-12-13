@@ -1,9 +1,9 @@
 {
     "platforms": {
         "x86_64-linux": {
-            "version": "2.0.0-beta.79",
-            "url": "https://github.com/UsefulSoftwareCo/executor/releases/download/executor@2.0.0-beta.79/executor-2.0.0-beta.79-linux-x64.tgz",
-            "hash": "sha256-XA+6HnfbeGa03LWt34D5InyPkX8hx0FB0vn2EXbKnv4="
+            "version": "2.0.0-beta.90",
+            "url": "https://github.com/UsefulSoftwareCo/executor/releases/download/executor@2.0.0-beta.90/executor-2.0.0-beta.90-linux-x64.tgz",
+            "hash": "sha256-WcFZZ9c5KI3QUNEVQvgQCDYWhXhmjjeUK+QkeOiZ7sQ="
         }
     }
 }

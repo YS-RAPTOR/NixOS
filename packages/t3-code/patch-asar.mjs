@@ -73,7 +73,7 @@ edit(
     + `if(${backgroundFetchDisabled})return keep("background Git fetch is disabled for this repository");`,
 );
 
-// Add a Neovim editor that runs `t3-neovim` from PATH; the server, web client and desktop each bundle the editor list.
+// Add a Neovim editor that runs `t3-neovim` from PATH; the server, web client chunks and desktop each bundle the editor list.
 // Its remoteScheme lets remote threads open `t3-neovim://vscode-remote/ssh-remote+<dest><path>`, which `t3-neovim` handles;
 // the desktop's copy of the list decides which remote schemes it will open.
 const neovim = JSON.stringify({
@@ -81,7 +81,9 @@ const neovim = JSON.stringify({
 });
 const fileManager = "{id:`file-manager`,label:`File Manager`,commands:null,launchStyle:`direct-path`}";
 edit(serverWith("Server editor list", fileManager), fileManager, (entry) => `${neovim},${entry}`);
-edit(one("Client editor list", assets.filter((path) => read(path).includes(fileManager))), fileManager, (entry) => `${neovim},${entry}`);
+const clientLists = assets.filter((path) => read(path).includes(fileManager));
+assert(clientLists.length > 0, "Client editor list: expected at least one file; review this T3 release.");
+for (const path of clientLists) edit(path, fileManager, (entry) => `${neovim},${entry}`);
 const desktopFileManager = '\t\t{\n\t\t\tid: "file-manager",';
 const desktopChunks = archived.filter((path) => /^apps\/desktop\/dist-electron\/[^/]+\.cjs$/.test(path));
 const desktopList = one("Desktop editor list", desktopChunks.filter((path) => read(path).includes(desktopFileManager)));
