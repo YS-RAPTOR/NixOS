@@ -3,7 +3,7 @@
     includes = [
       den.aspects.system.base.core
       den.aspects.system.locale
-      den.aspects.system.boot.efi-grub
+      den.aspects.system.boot.secure-boot
       den.aspects.services.networking.networkmanager
       den.aspects.services.networking.nftables
       den.aspects.services.networking.tailscale

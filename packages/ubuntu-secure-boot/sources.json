@@ -1,0 +1,32 @@
+{
+    "version": "7.0.0-48",
+    "driver": {
+        "openSha256": "sha256-+GPU2bXC/QWZTt0eH3dTvI0bMAta1GCdU2WFI4E4LWE=",
+        "persistencedSha256": "sha256-QOndl1q7veD5aB6AfEe0/K2QHR8+ftLsei/aQrUCN3Q=",
+        "settingsSha256": "sha256-Wrv0F7Eo9X/0Xv5DclI9aIe3FcRtbu9okQJuWBjL8es=",
+        "sha256_64bit": "sha256-tfLi1dqENbMlOTBAFbib9+si/grsjNaQW3puip+bjxs=",
+        "version": "620.73.04"
+    },
+    "packages": {
+        "grub": {
+            "path": "pool/main/g/grub2-signed/grub-efi-amd64-signed_1.215+2.14-2ubuntu1_amd64.deb",
+            "sha256": "603fe7db065634780d9576bab48fce8143a0451697c5be75a6cdb1f6a5e39188"
+        },
+        "shim": {
+            "path": "pool/main/s/shim-signed/shim-signed_1.59+15.8-0ubuntu2_amd64.deb",
+            "sha256": "f8ed71ce2d91a304b6d5eb84997f846f331b554578bc02dbfe78e13ad8ac81a9"
+        },
+        "image": {
+            "path": "pool/main/l/linux-signed/linux-image-7.0.0-48-generic_7.0.0-48.48_amd64.deb",
+            "sha256": "2dbea377706d1344c0bd9e98d094356e9698311bdc4d7b0aa457b42417e7d109"
+        },
+        "modules": {
+            "path": "pool/main/l/linux/linux-modules-7.0.0-48-generic_7.0.0-48.48_amd64.deb",
+            "sha256": "0f87d62c2a7204e4e27e7b7f7a3915d39b920fc1fac145fc315564b2d3a0f39b"
+        },
+        "nvidia": {
+            "path": "pool/restricted/l/linux-restricted-signatures/linux-modules-nvidia-620-open-7.0.0-48-generic_7.0.0-48.48_amd64.deb",
+            "sha256": "d0454c22bbf4f76719efddf88fac824f666b9682fb55535fa773a648e18d99db"
+        }
+    }
+}

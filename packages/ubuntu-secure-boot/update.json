@@ -1,0 +1,5 @@
+{
+    "type": "ubuntu-secure-boot",
+    "host": "raptor-home-laptop",
+    "suite": "resolute"
+}
